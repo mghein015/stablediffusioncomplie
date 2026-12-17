@@ -1,0 +1,43 @@
+name: Build stable-diffusion.cpp (Colab T4 cu130)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container:
+      image: nvidia/cuda:13.0.1-devel-ubuntu24.04
+
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y git cmake ninja-build build-essential zip libssl-dev ca-certificates
+
+      - name: Clone stable-diffusion.cpp
+        run: |
+          git clone --recursive --depth 1 https://github.com/leejet/stable-diffusion.cpp.git
+
+      - name: Compile for Tesla T4 (sm_75)
+        working-directory: stable-diffusion.cpp
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DSD_CUDA=ON \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j$(nproc)
+
+      - name: Package binaries
+        working-directory: stable-diffusion.cpp/build/bin
+        run: |
+          zip -r /tmp/sd-cpp-colab-t4-cu130-u2404.zip .
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: colab-t4-cu130
+          files: /tmp/sd-cpp-colab-t4-cu130-u2404.zip
